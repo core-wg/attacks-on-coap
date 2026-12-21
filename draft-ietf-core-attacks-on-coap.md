@@ -95,7 +95,8 @@ venue:
 
 --- abstract
 
-Securely retrieving information from sensors and securely controlling actuators are key requirements for Constrained Application Protocol (CoAP) deployments. To that end, a security
+Securely retrieving information from sensors and securely controlling actuators are key requirements for
+Constrained Application Protocol (CoAP) deployments. To that end, a security
 protocol (e.g., DTLS, TLS, or OSCORE) can be enabled to ensure secure CoAP operation, including protection against many attacks.
 This document identifies a set of known CoAP attacks and shows that simply using CoAP with a security protocol is not
 always enough for secure operation. Several of the identified attacks can be mitigated
