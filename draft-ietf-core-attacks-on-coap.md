@@ -54,6 +54,7 @@ author:
   email: francesca.palombini@ericsson.com
 - name: Christian Amsüss
   surname: Amsüss
+  country: Austria
   email: christian@amsuess.com
 normative:
   RFC7252:
@@ -91,7 +92,6 @@ venue:
   group: Constrained RESTful Environments (CoRE)
   mail: core@ietf.org
   github: core-wg/attacks-on-coap
-
 
 --- abstract
 
@@ -202,6 +202,10 @@ are discussed in {{I-D.irtf-t2trg-amplification-attacks}} and are out of
 scope of this document, as are attacks that are specific to group
 communication, i.e., CoAP over multicast {{RFC10020}} and Group OSCORE
 {{RFC10021}}.
+Attacks that exploit the CoAP messaging layer and the CoAP options that
+OSCORE does not protect, such as cancelling an observation with a forged
+Reset message, are described in {{Appendix D.5 of RFC8613}} and are also out
+of scope.
 
 # Attacks on CoAP {#attacks}
 
@@ -255,7 +259,7 @@ Client    Foe    Server
 {: #blockres title='Blocking a response' artwork-align="center"}
 
 The selective blocking attack is an attack on availability.  While blocking requests
-to, or responses from, a sensor is just a denial-of-service attack,
+to, or responses from, a sensor is in many cases only a denial-of-service attack,
 blocking a request to, or a response from, an actuator
 results in the client losing information about the server's status. If the
 actuator is, e.g., a lock (door, car, etc.), the attack results in the client
@@ -284,9 +288,7 @@ application needs to act on the fact that the state is unknown, e.g., by
 informing the user, instead of presenting the requested state (e.g., "locked") as
 the actual state.
 
-
-
-##  The Request Delay Attack {#reqdelay}
+##  The Request Delay Attack
 
 An on-path attacker may not only block packets, but can also delay the delivery
 of a selectively chosen packet (request or response) by a chosen amount of time. If CoAP is
@@ -313,7 +315,6 @@ If some wireless low-level protocol is used, the attack can also be performed
 by the attacker simultaneously recording what the client transmits while
 at the same time jamming the server. The request delay attack is illustrated
 in {{delayreq}}.
-
 
 ~~~~ aasvg
 Client    Foe    Server
@@ -446,13 +447,7 @@ Remedy: Any IoT deployment of actuators where freshness is important should use
 the Echo option specified in {{Section 2 of RFC9175}} unless another
 application-specific challenge-response or timestamp mechanism is used.
 
-
-
-
-
-
-
-##  Blocking and Delaying Notifications {#observe}
+##  Blocking and Delaying Notifications
 
 With the Observe option {{RFC7641}}, a client registers its interest in a
 resource once, and the server then notifies the client when the state
@@ -520,8 +515,23 @@ withholds a notification, blocks the messages to the client for more than
 128 seconds, and then delivers the withheld notification while its DTLS
 record is still accepted (i.e., it is inside the replay window and belongs
 to the current epoch) makes the client replace a newer state with an older
-one. The attack is illustrated in {{replacenotif}}, where the client ends
-up believing that the lock is locked while it is in fact unlocked.
+one.
+
+The attacker is not limited to a single notification. As long as the
+withheld records remain within the replay window of the current epoch, the
+attacker can withhold several notifications and deliver them one at a time,
+each more than 128 seconds after the previous one. Each is then accepted as
+the freshest, so the attacker determines which of the earlier states the
+client believes, and in which order, for as long as the withheld
+notifications last. The number of notifications that can be used in this
+way is bounded by the length of the replay window, which counts records:
+retransmissions of Confirmable notifications consume sequence numbers as
+well.
+
+The attack is illustrated in {{replacenotif}}, where the attacker withholds
+the two notifications that report the lock as locked and delivers them one
+at a time, making the client report the lock as locked while it is in fact
+unlocked.
 
 ~~~~ aasvg
 Client    Foe    Server
@@ -546,11 +556,28 @@ Client    Foe    Server
    |       |       |   Observe: 45
    |       |       |   Payload: 0 (Unlocked)
    |       |       |
+   |       @ <-----+      Code: 2.05 (Content)
+   |       |  2.05 |     Token: 0x4a
+   |       |       |   Observe: 46
+   |       |       |   Payload: 1 (Locked)
+   |       |       |
+   |<--------------+      Code: 2.05 (Content)
+   |  2.05 |       |     Token: 0x4a
+   |       |       |   Observe: 47
+   |       |       |   Payload: 0 (Unlocked)
+   |       |       |
      ..... more than 128 seconds .....
    |       |       |
    |<------@       |      Code: 2.05 (Content)
    |  2.05 |       |     Token: 0x4a
    |       |       |   Observe: 44
+   |       |       |   Payload: 1 (Locked)
+   |       |       |
+     ..... more than 128 seconds .....
+   |       |       |
+   |<------@       |      Code: 2.05 (Content)
+   |  2.05 |       |     Token: 0x4a
+   |       |       |   Observe: 46
    |       |       |   Payload: 1 (Locked)
    |       |       |
 ~~~~
@@ -723,11 +750,7 @@ its request.
 Remedy: {{Section 4.2 of RFC9175}} formally updates the client Token processing for CoAP {{RFC7252}}.
 Using a CoAP implementation that follows the updated processing completely mitigates the attack.
 
-
-
-
-
-## The Request Fragment Rearrangement Attack {#fragment}
+##  The Request Fragment Rearrangement Attack {#fragment}
 
 The attack scenarios in this section show that the request delay and selective blocking attacks can
 be
@@ -825,8 +848,6 @@ the server rejects the option needs to be considered: a server that does not
 implement the option treats operations with differing Request-Tag values as
 unmatchable ({{Section 3.6 of RFC9175}}).
 
-
-
 ### Injecting a Withheld First Block
 
 If the first block of a request is withheld by the attacker for later use,
@@ -841,7 +862,6 @@ operation to prime the server for responding leniently to another
 operation that would originally have been "Evil Queen poisoned apple. What
 shall we do with her?" – "Lock her up." The attack is illustrated in
 {{freethequeen}}.
-
 
 ~~~~ aasvg
 Client    Foe    Server
@@ -919,7 +939,7 @@ As block-wise transfer is a basic feature of CoAP and its details are sometimes 
 application authors cannot be expected to design their applications with these attacks in mind,
 and mitigation on the protocol level is prudent.
 
-##  The Response Block Mixing Attack {#block2}
+##  The Response Block Mixing Attack
 
 The request fragment rearrangement attack ({{fragment}}) concerns request bodies transferred using the Block1
 option. A related attack is possible on response bodies transferred
@@ -947,6 +967,8 @@ its second request (B). The attack requires that the server answer the request
 for the next block from the response to A, which a server does if it keeps only
 the state of the request it processed last. The client
 then assembles a response body from blocks of two different responses.
+Although each block is authentic, the assembled body was never generated by
+the server and was never integrity protected as a whole.
 Like the request fragment rearrangement attack, this requires that the delayed request is
 delivered inside the replay window and that the client continues to use
 the security context after a request has failed.
@@ -1011,7 +1033,7 @@ can be achieved by advancing the OSCORE sequence number, which takes effect
 once a request carrying the increased sequence number has been processed by
 the server, or by establishing a new DTLS session.
 
-##  The Relay Attack {#relay-attack}
+##  The Relay Attack
 
 Yet another type of attack can be performed in deployments where actuator
 actions are triggered automatically based on proximity and without any user
@@ -1026,13 +1048,12 @@ challenge-response mechanism transferred as CoAP payloads. Note that
 the attacker does not need to break the security protocol or the
 challenge-response mechanism; all messages are authentic and fresh.
 
-
 ~~~~ aasvg
 Client    Foe        Foe    Server
    |       |          |       |
    +------>| ........ +------>|      Code: 0.02 (POST)
    | POST  |          | POST  |     Token: 0x3a
-   |       |          |       |  Uri-Path: lock
+   |       |          |       |  Uri-Path: challenge
    |       |          |       |   Payload: JwePR2iCe8b0ux (Challenge)
    |       |          |       |
    |<------+ ........ |<------+      Code: 2.04 (Changed)
@@ -1065,7 +1086,6 @@ very precise and the system needs to make sure that an attacker cannot
 influence the location estimation. Some types of global navigation satellite
 system (GNSS) receivers are vulnerable to spoofing attacks.
 
-
 # Security Considerations
 
 The whole document can be seen as security considerations for CoAP.
@@ -1088,7 +1108,6 @@ sizes and timing or the amplification attacks discussed in
 {{I-D.irtf-t2trg-amplification-attacks}}, also need to be considered when
 deploying CoAP.
 
-
 # IANA Considerations
 
 This document has no actions for IANA.
@@ -1097,6 +1116,15 @@ This document has no actions for IANA.
 
 # Change log
 {: removeInRFC="true"}
+
+Changes from -07 to -08:
+
+* Added that an attacker can withhold several notifications and deliver them one at a time, each accepted as the freshest, and extended the figure accordingly.
+* Noted that the body assembled in the response block mixing attack was never integrity protected as a whole.
+* Stated that attacks on the CoAP messaging layer and on the CoAP options that OSCORE does not protect are out of scope, with a pointer to Appendix D.5 of RFC 8613.
+* Noted that blocking messages to or from a sensor is not in all cases only a denial-of-service attack.
+* Renamed the resource in the relay attack figure from "lock" to "challenge", as the server there is the car key and the resource takes a challenge.
+* Added the country of one of the authors.
 
 Changes from -06 to -07:
 
