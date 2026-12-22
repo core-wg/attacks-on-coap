@@ -1060,7 +1060,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">Preuß Mattsson, et al.</td>
-<td class="center">Expires 24 June 2027</td>
+<td class="center">Expires 25 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1073,12 +1073,12 @@ svg {
 <dd class="internet-draft">draft-ietf-core-attacks-on-coap-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-21" class="published">21 December 2026</time>
+<time datetime="2026-12-22" class="published">22 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Informational</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-24">24 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-25">25 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1147,7 +1147,7 @@ with a security protocol providing confidentiality and integrity combined with t
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 24 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 25 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1350,7 +1350,11 @@ Denial-of-service using amplification attacks and how to mitigate them
 are discussed in <span>[<a href="#I-D.irtf-t2trg-amplification-attacks" class="cite xref">I-D.irtf-t2trg-amplification-attacks</a>]</span> and are out of
 scope of this document, as are attacks that are specific to group
 communication, i.e., CoAP over multicast <span>[<a href="#RFC10020" class="cite xref">RFC10020</a>]</span> and Group OSCORE
-<span>[<a href="#RFC10021" class="cite xref">RFC10021</a>]</span>.<a href="#section-1-11" class="pilcrow">¶</a></p>
+<span>[<a href="#RFC10021" class="cite xref">RFC10021</a>]</span>.
+Attacks that exploit the CoAP messaging layer and the CoAP options that
+OSCORE does not protect, such as cancelling an observation with a forged
+Reset message, are described in <span><a href="https://rfc-editor.org/rfc/rfc8613#appendix-D.5" class="relref">Appendix D.5</a> of [<a href="#RFC8613" class="cite xref">RFC8613</a>]</span> and are also out
+of scope.<a href="#section-1-11" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="attacks">
@@ -1461,7 +1465,7 @@ attack is illustrated in Figures <a href="#blockreq" class="auto internal xref">
           </figcaption></figure>
 </div>
 <p id="section-2.1-6">The selective blocking attack is an attack on availability.  While blocking requests
-to, or responses from, a sensor is just a denial-of-service attack,
+to, or responses from, a sensor is in many cases only a denial-of-service attack,
 blocking a request to, or a response from, an actuator
 results in the client losing information about the server's status. If the
 actuator is, e.g., a lock (door, car, etc.), the attack results in the client
@@ -1489,7 +1493,7 @@ informing the user, instead of presenting the requested state (e.g., "locked") a
 the actual state.<a href="#section-2.1-8" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="reqdelay">
+<div id="the-request-delay-attack">
 <section id="section-2.2">
         <h3 id="name-the-request-delay-attack">
 <a href="#section-2.2" class="section-number selfRef">2.2. </a><a href="#name-the-request-delay-attack" class="section-name selfRef">The Request Delay Attack</a>
@@ -1762,7 +1766,7 @@ the Echo option specified in <span><a href="https://rfc-editor.org/rfc/rfc9175#s
 application-specific challenge-response or timestamp mechanism is used.<a href="#section-2.2-11" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="observe">
+<div id="blocking-and-delaying-notifications">
 <section id="section-2.3">
         <h3 id="name-blocking-and-delaying-notif">
 <a href="#section-2.3" class="section-number selfRef">2.3. </a><a href="#name-blocking-and-delaying-notif" class="section-name selfRef">Blocking and Delaying Notifications</a>
@@ -1878,30 +1882,54 @@ withholds a notification, blocks the messages to the client for more than
 128 seconds, and then delivers the withheld notification while its DTLS
 record is still accepted (i.e., it is inside the replay window and belongs
 to the current epoch) makes the client replace a newer state with an older
-one. The attack is illustrated in <a href="#replacenotif" class="auto internal xref">Figure 6</a>, where the client ends
-up believing that the lock is locked while it is in fact unlocked.<a href="#section-2.3-4" class="pilcrow">¶</a></p>
+one.<a href="#section-2.3-4" class="pilcrow">¶</a></p>
+<p id="section-2.3-5">The attacker is not limited to a single notification. As long as the
+withheld records remain within the replay window of the current epoch, the
+attacker can withhold several notifications and deliver them one at a time,
+each more than 128 seconds after the previous one. Each is then accepted as
+the freshest, so the attacker determines which of the earlier states the
+client believes, and in which order, for as long as the withheld
+notifications last. The number of notifications that can be used in this
+way is bounded by the length of the replay window, which counts records:
+retransmissions of Confirmable notifications consume sequence numbers as
+well.<a href="#section-2.3-5" class="pilcrow">¶</a></p>
+<p id="section-2.3-6">The attack is illustrated in <a href="#replacenotif" class="auto internal xref">Figure 6</a>, where the attacker withholds
+the two notifications that report the lock as locked and delivers them one
+at a time, making the client report the lock as locked while it is in fact
+unlocked.<a href="#section-2.3-6" class="pilcrow">¶</a></p>
 <span id="name-replacing-a-newer-notificat"></span><div id="replacenotif">
 <figure id="figure-6">
-          <div id="section-2.3-5.1">
-            <div class="alignCenter art-svg artwork" id="section-2.3-5.1.1">
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="496" width="376" viewBox="0 0 376 496" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
-                <path d="M 32,48 L 32,368" fill="none" stroke="black"></path>
-                <path d="M 32,400 L 32,480" fill="none" stroke="black"></path>
+          <div id="section-2.3-7.1">
+            <div class="alignCenter art-svg artwork" id="section-2.3-7.1.1">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" height="768" width="376" viewBox="0 0 376 768" class="diagram" text-anchor="middle" font-family="monospace" font-size="13px" stroke-linecap="round">
+                <path d="M 32,48 L 32,528" fill="none" stroke="black"></path>
+                <path d="M 32,560 L 32,640" fill="none" stroke="black"></path>
+                <path d="M 32,672 L 32,752" fill="none" stroke="black"></path>
                 <path d="M 96,72 L 96,136" fill="none" stroke="black"></path>
                 <path d="M 96,152 L 96,208" fill="none" stroke="black"></path>
                 <path d="M 96,240 L 96,296" fill="none" stroke="black"></path>
                 <path d="M 96,312 L 96,368" fill="none" stroke="black"></path>
-                <path d="M 96,432 L 96,480" fill="none" stroke="black"></path>
-                <path d="M 160,48 L 160,368" fill="none" stroke="black"></path>
-                <path d="M 160,400 L 160,480" fill="none" stroke="black"></path>
+                <path d="M 96,400 L 96,456" fill="none" stroke="black"></path>
+                <path d="M 96,472 L 96,528" fill="none" stroke="black"></path>
+                <path d="M 96,592 L 96,640" fill="none" stroke="black"></path>
+                <path d="M 96,704 L 96,752" fill="none" stroke="black"></path>
+                <path d="M 160,48 L 160,528" fill="none" stroke="black"></path>
+                <path d="M 160,560 L 160,640" fill="none" stroke="black"></path>
+                <path d="M 160,672 L 160,752" fill="none" stroke="black"></path>
                 <path d="M 32,64 L 152,64" fill="none" stroke="black"></path>
                 <path d="M 40,144 L 160,144" fill="none" stroke="black"></path>
                 <path d="M 112,224 L 160,224" fill="none" stroke="black"></path>
                 <path d="M 40,304 L 160,304" fill="none" stroke="black"></path>
-                <path d="M 40,416 L 88,416" fill="none" stroke="black"></path>
+                <path d="M 112,384 L 160,384" fill="none" stroke="black"></path>
+                <path d="M 40,464 L 160,464" fill="none" stroke="black"></path>
+                <path d="M 40,576 L 88,576" fill="none" stroke="black"></path>
+                <path d="M 40,688 L 88,688" fill="none" stroke="black"></path>
                 <polygon class="arrowhead" points="160,64 148,58.4 148,69.6" fill="black" transform="rotate(0,152,64)"></polygon>
+                <polygon class="arrowhead" points="120,384 108,378.4 108,389.6" fill="black" transform="rotate(180,112,384)"></polygon>
                 <polygon class="arrowhead" points="120,224 108,218.4 108,229.6" fill="black" transform="rotate(180,112,224)"></polygon>
-                <polygon class="arrowhead" points="48,416 36,410.4 36,421.6" fill="black" transform="rotate(180,40,416)"></polygon>
+                <polygon class="arrowhead" points="48,688 36,682.4 36,693.6" fill="black" transform="rotate(180,40,688)"></polygon>
+                <polygon class="arrowhead" points="48,576 36,570.4 36,581.6" fill="black" transform="rotate(180,40,576)"></polygon>
+                <polygon class="arrowhead" points="48,464 36,458.4 36,469.6" fill="black" transform="rotate(180,40,464)"></polygon>
                 <polygon class="arrowhead" points="48,304 36,298.4 36,309.6" fill="black" transform="rotate(180,40,304)"></polygon>
                 <polygon class="arrowhead" points="48,144 36,138.4 36,149.6" fill="black" transform="rotate(180,40,144)"></polygon>
                 <g class="text">
@@ -1954,37 +1982,79 @@ up believing that the lock is locked while it is in fact unlocked.<a href="#sect
                   <text x="220" y="356">Payload:</text>
                   <text x="264" y="356">0</text>
                   <text x="316" y="356">(Unlocked)</text>
-                  <text x="64" y="388">.....</text>
-                  <text x="108" y="388">more</text>
-                  <text x="148" y="388">than</text>
-                  <text x="184" y="388">128</text>
-                  <text x="232" y="388">seconds</text>
-                  <text x="288" y="388">.....</text>
-                  <text x="96" y="404">|</text>
-                  <text x="96" y="420">@</text>
-                  <text x="232" y="420">Code:</text>
-                  <text x="276" y="420">2.05</text>
-                  <text x="336" y="420">(Content)</text>
-                  <text x="68" y="436">2.05</text>
-                  <text x="228" y="436">Token:</text>
-                  <text x="276" y="436">0x4a</text>
-                  <text x="220" y="452">Observe:</text>
-                  <text x="268" y="452">44</text>
-                  <text x="220" y="468">Payload:</text>
-                  <text x="264" y="468">1</text>
-                  <text x="308" y="468">(Locked)</text>
+                  <text x="96" y="388">@</text>
+                  <text x="232" y="388">Code:</text>
+                  <text x="276" y="388">2.05</text>
+                  <text x="336" y="388">(Content)</text>
+                  <text x="132" y="404">2.05</text>
+                  <text x="228" y="404">Token:</text>
+                  <text x="276" y="404">0x4a</text>
+                  <text x="220" y="420">Observe:</text>
+                  <text x="268" y="420">46</text>
+                  <text x="220" y="436">Payload:</text>
+                  <text x="264" y="436">1</text>
+                  <text x="308" y="436">(Locked)</text>
+                  <text x="232" y="468">Code:</text>
+                  <text x="276" y="468">2.05</text>
+                  <text x="336" y="468">(Content)</text>
+                  <text x="68" y="484">2.05</text>
+                  <text x="228" y="484">Token:</text>
+                  <text x="276" y="484">0x4a</text>
+                  <text x="220" y="500">Observe:</text>
+                  <text x="268" y="500">47</text>
+                  <text x="220" y="516">Payload:</text>
+                  <text x="264" y="516">0</text>
+                  <text x="316" y="516">(Unlocked)</text>
+                  <text x="64" y="548">.....</text>
+                  <text x="108" y="548">more</text>
+                  <text x="148" y="548">than</text>
+                  <text x="184" y="548">128</text>
+                  <text x="232" y="548">seconds</text>
+                  <text x="288" y="548">.....</text>
+                  <text x="96" y="564">|</text>
+                  <text x="96" y="580">@</text>
+                  <text x="232" y="580">Code:</text>
+                  <text x="276" y="580">2.05</text>
+                  <text x="336" y="580">(Content)</text>
+                  <text x="68" y="596">2.05</text>
+                  <text x="228" y="596">Token:</text>
+                  <text x="276" y="596">0x4a</text>
+                  <text x="220" y="612">Observe:</text>
+                  <text x="268" y="612">44</text>
+                  <text x="220" y="628">Payload:</text>
+                  <text x="264" y="628">1</text>
+                  <text x="308" y="628">(Locked)</text>
+                  <text x="64" y="660">.....</text>
+                  <text x="108" y="660">more</text>
+                  <text x="148" y="660">than</text>
+                  <text x="184" y="660">128</text>
+                  <text x="232" y="660">seconds</text>
+                  <text x="288" y="660">.....</text>
+                  <text x="96" y="676">|</text>
+                  <text x="96" y="692">@</text>
+                  <text x="232" y="692">Code:</text>
+                  <text x="276" y="692">2.05</text>
+                  <text x="336" y="692">(Content)</text>
+                  <text x="68" y="708">2.05</text>
+                  <text x="228" y="708">Token:</text>
+                  <text x="276" y="708">0x4a</text>
+                  <text x="220" y="724">Observe:</text>
+                  <text x="268" y="724">46</text>
+                  <text x="220" y="740">Payload:</text>
+                  <text x="264" y="740">1</text>
+                  <text x="308" y="740">(Locked)</text>
                 </g>
-              </svg><a href="#section-2.3-5.1.1" class="pilcrow">¶</a>
+              </svg><a href="#section-2.3-7.1.1" class="pilcrow">¶</a>
 </div>
 </div>
 <figcaption><a href="#figure-6" class="selfRef">Figure 6</a>:
 <a href="#name-replacing-a-newer-notificat" class="selfRef">Replacing a newer notification with an older one</a>
           </figcaption></figure>
 </div>
-<p id="section-2.3-6">Applicability: Blocking and delaying notifications applies to DTLS, TLS,
+<p id="section-2.3-8">Applicability: Blocking and delaying notifications applies to DTLS, TLS,
 and OSCORE. Replacing a newer notification with an older one applies to
-DTLS only.<a href="#section-2.3-6" class="pilcrow">¶</a></p>
-<p id="section-2.3-7">Remedy: <span>[<a href="#RFC7641" class="cite xref">RFC7641</a>]</span> requires the server to indicate with the Max-Age option
+DTLS only.<a href="#section-2.3-8" class="pilcrow">¶</a></p>
+<p id="section-2.3-9">Remedy: <span>[<a href="#RFC7641" class="cite xref">RFC7641</a>]</span> requires the server to indicate with the Max-Age option
 for how long it is acceptable that the observed state and the actual state
 differ, and requires the client not to use a notification after its Max-Age
 expires. Max-Age thus limits the time during which a blocked notification
@@ -2003,7 +2073,7 @@ again with the same Token still accepts withheld notifications from before
 the new registration. Such a client can exclude them by registering with a
 new Token and no longer accepting notifications with the old one, or by
 establishing a new DTLS session, when it has not received a notification
-for more than 128 seconds.<a href="#section-2.3-7" class="pilcrow">¶</a></p>
+for more than 128 seconds.<a href="#section-2.3-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="resdelay">
@@ -2700,7 +2770,7 @@ and mitigation on the protocol level is prudent.<a href="#section-2.5.3-5" class
 </div>
 </section>
 </div>
-<div id="block2">
+<div id="the-response-block-mixing-attack">
 <section id="section-2.6">
         <h3 id="name-the-response-block-mixing-a">
 <a href="#section-2.6" class="section-number selfRef">2.6. </a><a href="#name-the-response-block-mixing-a" class="section-name selfRef">The Response Block Mixing Attack</a>
@@ -2730,6 +2800,8 @@ its second request (B). The attack requires that the server answer the request
 for the next block from the response to A, which a server does if it keeps only
 the state of the request it processed last. The client
 then assembles a response body from blocks of two different responses.
+Although each block is authentic, the assembled body was never generated by
+the server and was never integrity protected as a whole.
 Like the request fragment rearrangement attack, this requires that the delayed request is
 delivered inside the replay window and that the client continues to use
 the security context after a request has failed.<a href="#section-2.6-2" class="pilcrow">¶</a></p>
@@ -2887,7 +2959,7 @@ once a request carrying the increased sequence number has been processed by
 the server, or by establishing a new DTLS session.<a href="#section-2.6-5" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="relay-attack">
+<div id="the-relay-attack">
 <section id="section-2.7">
         <h3 id="name-the-relay-attack">
 <a href="#section-2.7" class="section-number selfRef">2.7. </a><a href="#name-the-relay-attack" class="section-name selfRef">The Relay Attack</a>
@@ -2935,7 +3007,7 @@ challenge-response mechanism; all messages are authentic and fresh.<a href="#sec
                   <text x="316" y="84">Token:</text>
                   <text x="364" y="84">0x3a</text>
                   <text x="304" y="100">Uri-Path:</text>
-                  <text x="364" y="100">lock</text>
+                  <text x="384" y="100">challenge</text>
                   <text x="308" y="116">Payload:</text>
                   <text x="404" y="116">JwePR2iCe8b0ux</text>
                   <text x="512" y="116">(Challenge)</text>
@@ -3114,133 +3186,154 @@ deploying CoAP.<a href="#section-3-2" class="pilcrow">¶</a></p>
 <a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-change-log" class="section-name selfRef">Change log</a>
       </h2>
 <p id="appendix-A-1">This section is to be removed before publishing as an RFC.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
-<p id="appendix-A-2">Changes from -06 to -07:<a href="#appendix-A-2" class="pilcrow">¶</a></p>
+<p id="appendix-A-2">Changes from -07 to -08:<a href="#appendix-A-2" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A-3.1">
-          <p id="appendix-A-3.1.1">Corrected "four outcomes" to "three outcomes" in the Request-Tag discussion and explained why a rejection of the option is not a fourth outcome (addresses issue #10).<a href="#appendix-A-3.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-3.1.1">Added that an attacker can withhold several notifications and deliver them one at a time, each accepted as the freshest, and extended the figure accordingly.<a href="#appendix-A-3.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-3.2">
-          <p id="appendix-A-3.2.1">Added a section on the response block mixing attack on block-wise responses (Block2) (addresses issue #3).<a href="#appendix-A-3.2.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-3.2.1">Noted that the body assembled in the response block mixing attack was never integrity protected as a whole.<a href="#appendix-A-3.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-3.3">
-          <p id="appendix-A-3.3.1">The updated client Token processing is specified in RFC 9175, not RFC 7252.<a href="#appendix-A-3.3.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-3.3.1">Stated that attacks on the CoAP messaging layer and on the CoAP options that OSCORE does not protect are out of scope, with a pointer to Appendix D.5 of RFC 8613.<a href="#appendix-A-3.3.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-3.4">
-          <p id="appendix-A-3.4.1">The request fragment rearrangement attack is not applicable to TLS; aligned the Introduction with the attack description.<a href="#appendix-A-3.4.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-3.4.1">Noted that blocking messages to or from a sensor is not in all cases only a denial-of-service attack.<a href="#appendix-A-3.4.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-3.5">
-          <p id="appendix-A-3.5.1">In the relay attack, the car (client) is deceived about the proximity of the key (server), not of the client.<a href="#appendix-A-3.5.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-3.5.1">Renamed the resource in the relay attack figure from "lock" to "challenge", as the server there is the car key and the resource takes a challenge.<a href="#appendix-A-3.5.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="appendix-A-3.6">
-          <p id="appendix-A-3.6.1">RFC 7252, RFC 7959, and RFC 9175 are now normative references (PR #12).<a href="#appendix-A-3.6.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.7">
-          <p id="appendix-A-3.7.1">Added a section on blocking and delaying Observe notifications, including the replacement of a newer notification by an older one with DTLS, with figures for both.<a href="#appendix-A-3.7.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.8">
-          <p id="appendix-A-3.8.1">Clarified that only accepting messages in order (a replay window of length zero) is not the specified behavior for DTLS 1.2.<a href="#appendix-A-3.8.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.9">
-          <p id="appendix-A-3.9.1">Each attack now states its applicability and remedy in the same form.<a href="#appendix-A-3.9.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.10">
-          <p id="appendix-A-3.10.1">Expanded the remedy for the selective blocking attack, noting that an acknowledgement confirms reception and not the outcome of the operation.<a href="#appendix-A-3.10.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.11">
-          <p id="appendix-A-3.11.1">Stated the server behavior that the response block mixing attack requires, and that advancing the OSCORE sequence number takes effect only once a request carrying the increased number has been processed.<a href="#appendix-A-3.11.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.12">
-          <p id="appendix-A-3.12.1">Stated that amplification attacks and group communication are out of scope.<a href="#appendix-A-3.12.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.13">
-          <p id="appendix-A-3.13.1">Corrected the proximity mechanisms in the remedy for the relay attack: a short nominal radio range such as NFC does not establish proximity, and a round-trip time bounds the distance only if measured where the processing delay is bounded.<a href="#appendix-A-3.13.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.14">
-          <p id="appendix-A-3.14.1">Clarified that only proxies terminating the security association can read the complete CoAP message.<a href="#appendix-A-3.14.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.15">
-          <p id="appendix-A-3.15.1">Shortened the Abstract and the opening of the Attacks section.<a href="#appendix-A-3.15.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.16">
-          <p id="appendix-A-3.16.1">Expanded the Security Considerations.<a href="#appendix-A-3.16.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.17">
-          <p id="appendix-A-3.17.1">Use section-specific references to RFC 9175 and RFC 9177.<a href="#appendix-A-3.17.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.18">
-          <p id="appendix-A-3.18.1">The default replay window length of 64 applies to DTLS 1.2 (RFC 6347); DTLS 1.3 (RFC 9147) leaves the window size to the receiver. Added RFC 6347 as a reference.<a href="#appendix-A-3.18.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.19">
-          <p id="appendix-A-3.19.1">Grounded the response block mixing attack in RFC 7959 (Sections 2.4 and 3.3) and corrected the quotation from RFC 7959.<a href="#appendix-A-3.19.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.20">
-          <p id="appendix-A-3.20.1">Clarified "TLS-like sequence number handling" for OSCORE with a reference to Section 7.4 of RFC 8613.<a href="#appendix-A-3.20.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.21">
-          <p id="appendix-A-3.21.1">Updated the TLS 1.3 reference from RFC 8446 to RFC 9846, which obsoletes it.<a href="#appendix-A-3.21.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.22">
-          <p id="appendix-A-3.22.1">In the "withheld first block" figure, the response to the POST request is 2.04, not 2.05.<a href="#appendix-A-3.22.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.23">
-          <p id="appendix-A-3.23.1">Added RFC 8132 (FETCH) as a reference and completed the NIST SP 800-207 reference.<a href="#appendix-A-3.23.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.24">
-          <p id="appendix-A-3.24.1">The ordering argument for HTTP applies to HTTP/1.1.<a href="#appendix-A-3.24.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.25">
-          <p id="appendix-A-3.25.1">Shortened the authors' postal addresses to the country.<a href="#appendix-A-3.25.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.26">
-          <p id="appendix-A-3.26.1">Set working group, area, and keywords.<a href="#appendix-A-3.26.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-A-3.27">
-          <p id="appendix-A-3.27.1">Editorial changes.<a href="#appendix-A-3.27.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-3.6.1">Added the country of one of the authors.<a href="#appendix-A-3.6.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="appendix-A-4">Changes from -05 to -06:<a href="#appendix-A-4" class="pilcrow">¶</a></p>
+<p id="appendix-A-4">Changes from -06 to -07:<a href="#appendix-A-4" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A-5.1">
-          <p id="appendix-A-5.1.1">Keep alive<a href="#appendix-A-5.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-5.1.1">Corrected "four outcomes" to "three outcomes" in the Request-Tag discussion and explained why a rejection of the option is not a fourth outcome (addresses issue #10).<a href="#appendix-A-5.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.2">
+          <p id="appendix-A-5.2.1">Added a section on the response block mixing attack on block-wise responses (Block2) (addresses issue #3).<a href="#appendix-A-5.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.3">
+          <p id="appendix-A-5.3.1">The updated client Token processing is specified in RFC 9175, not RFC 7252.<a href="#appendix-A-5.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.4">
+          <p id="appendix-A-5.4.1">The request fragment rearrangement attack is not applicable to TLS; aligned the Introduction with the attack description.<a href="#appendix-A-5.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.5">
+          <p id="appendix-A-5.5.1">In the relay attack, the car (client) is deceived about the proximity of the key (server), not of the client.<a href="#appendix-A-5.5.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.6">
+          <p id="appendix-A-5.6.1">RFC 7252, RFC 7959, and RFC 9175 are now normative references (PR #12).<a href="#appendix-A-5.6.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.7">
+          <p id="appendix-A-5.7.1">Added a section on blocking and delaying Observe notifications, including the replacement of a newer notification by an older one with DTLS, with figures for both.<a href="#appendix-A-5.7.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.8">
+          <p id="appendix-A-5.8.1">Clarified that only accepting messages in order (a replay window of length zero) is not the specified behavior for DTLS 1.2.<a href="#appendix-A-5.8.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.9">
+          <p id="appendix-A-5.9.1">Each attack now states its applicability and remedy in the same form.<a href="#appendix-A-5.9.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.10">
+          <p id="appendix-A-5.10.1">Expanded the remedy for the selective blocking attack, noting that an acknowledgement confirms reception and not the outcome of the operation.<a href="#appendix-A-5.10.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.11">
+          <p id="appendix-A-5.11.1">Stated the server behavior that the response block mixing attack requires, and that advancing the OSCORE sequence number takes effect only once a request carrying the increased number has been processed.<a href="#appendix-A-5.11.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.12">
+          <p id="appendix-A-5.12.1">Stated that amplification attacks and group communication are out of scope.<a href="#appendix-A-5.12.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.13">
+          <p id="appendix-A-5.13.1">Corrected the proximity mechanisms in the remedy for the relay attack: a short nominal radio range such as NFC does not establish proximity, and a round-trip time bounds the distance only if measured where the processing delay is bounded.<a href="#appendix-A-5.13.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.14">
+          <p id="appendix-A-5.14.1">Clarified that only proxies terminating the security association can read the complete CoAP message.<a href="#appendix-A-5.14.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.15">
+          <p id="appendix-A-5.15.1">Shortened the Abstract and the opening of the Attacks section.<a href="#appendix-A-5.15.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.16">
+          <p id="appendix-A-5.16.1">Expanded the Security Considerations.<a href="#appendix-A-5.16.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.17">
+          <p id="appendix-A-5.17.1">Use section-specific references to RFC 9175 and RFC 9177.<a href="#appendix-A-5.17.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.18">
+          <p id="appendix-A-5.18.1">The default replay window length of 64 applies to DTLS 1.2 (RFC 6347); DTLS 1.3 (RFC 9147) leaves the window size to the receiver. Added RFC 6347 as a reference.<a href="#appendix-A-5.18.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.19">
+          <p id="appendix-A-5.19.1">Grounded the response block mixing attack in RFC 7959 (Sections 2.4 and 3.3) and corrected the quotation from RFC 7959.<a href="#appendix-A-5.19.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.20">
+          <p id="appendix-A-5.20.1">Clarified "TLS-like sequence number handling" for OSCORE with a reference to Section 7.4 of RFC 8613.<a href="#appendix-A-5.20.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.21">
+          <p id="appendix-A-5.21.1">Updated the TLS 1.3 reference from RFC 8446 to RFC 9846, which obsoletes it.<a href="#appendix-A-5.21.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.22">
+          <p id="appendix-A-5.22.1">In the "withheld first block" figure, the response to the POST request is 2.04, not 2.05.<a href="#appendix-A-5.22.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.23">
+          <p id="appendix-A-5.23.1">Added RFC 8132 (FETCH) as a reference and completed the NIST SP 800-207 reference.<a href="#appendix-A-5.23.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.24">
+          <p id="appendix-A-5.24.1">The ordering argument for HTTP applies to HTTP/1.1.<a href="#appendix-A-5.24.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.25">
+          <p id="appendix-A-5.25.1">Shortened the authors' postal addresses to the country.<a href="#appendix-A-5.25.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.26">
+          <p id="appendix-A-5.26.1">Set working group, area, and keywords.<a href="#appendix-A-5.26.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-5.27">
+          <p id="appendix-A-5.27.1">Editorial changes.<a href="#appendix-A-5.27.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="appendix-A-6">Changes from -04 to -05:<a href="#appendix-A-6" class="pilcrow">¶</a></p>
+<p id="appendix-A-6">Changes from -05 to -06:<a href="#appendix-A-6" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A-7.1">
-          <p id="appendix-A-7.1.1">Updated reference to EDHOC which is now RFC 9528<a href="#appendix-A-7.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-7.1.1">Keep alive<a href="#appendix-A-7.1.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="appendix-A-8">Changes from -03 to -04:<a href="#appendix-A-8" class="pilcrow">¶</a></p>
+<p id="appendix-A-8">Changes from -04 to -05:<a href="#appendix-A-8" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A-9.1">
-          <p id="appendix-A-9.1.1">Rewritten abstract<a href="#appendix-A-9.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-9.1.1">Updated reference to EDHOC which is now RFC 9528<a href="#appendix-A-9.1.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="appendix-A-10">Changes from -02 to -03:<a href="#appendix-A-10" class="pilcrow">¶</a></p>
+<p id="appendix-A-10">Changes from -03 to -04:<a href="#appendix-A-10" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="appendix-A-11.1">
-          <p id="appendix-A-11.1.1">Renamed "Blocking Attack" to "Selective Blocking Attack", and clarified.<a href="#appendix-A-11.1.1" class="pilcrow">¶</a></p>
+          <p id="appendix-A-11.1.1">Rewritten abstract<a href="#appendix-A-11.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="appendix-A-11.2">
-          <p id="appendix-A-11.2.1">Emphasize selectiveness of delay attack.<a href="#appendix-A-11.2.1" class="pilcrow">¶</a></p>
+      </ul>
+<p id="appendix-A-12">Changes from -02 to -03:<a href="#appendix-A-12" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="appendix-A-13.1">
+          <p id="appendix-A-13.1.1">Renamed "Blocking Attack" to "Selective Blocking Attack", and clarified.<a href="#appendix-A-13.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="appendix-A-11.3">
-          <p id="appendix-A-11.3.1">Acknowledge that response-delay-and-mismatch is mitigated with the new token processing rules.<a href="#appendix-A-11.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="appendix-A-13.2">
+          <p id="appendix-A-13.2.1">Emphasize selectiveness of delay attack.<a href="#appendix-A-13.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="appendix-A-11.4">
-          <p id="appendix-A-11.4.1">Acknowledge that fragment rearrangement is mitigated with Request-Tag option, as mandatory for Q-Block.<a href="#appendix-A-11.4.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="appendix-A-13.3">
+          <p id="appendix-A-13.3.1">Acknowledge that response-delay-and-mismatch is mitigated with the new token processing rules.<a href="#appendix-A-13.3.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="appendix-A-11.5">
-          <p id="appendix-A-11.5.1">Point to DoS mitigation in t2trg-amplification-attacks.<a href="#appendix-A-11.5.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="appendix-A-13.4">
+          <p id="appendix-A-13.4.1">Acknowledge that fragment rearrangement is mitigated with Request-Tag option, as mandatory for Q-Block.<a href="#appendix-A-13.4.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="appendix-A-11.6">
-          <p id="appendix-A-11.6.1">Point to NIST requirements on zero trust principles (NIST-ZT).<a href="#appendix-A-11.6.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="appendix-A-13.5">
+          <p id="appendix-A-13.5.1">Point to DoS mitigation in t2trg-amplification-attacks.<a href="#appendix-A-13.5.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="appendix-A-11.7">
-          <p id="appendix-A-11.7.1">Update acknowledgements.<a href="#appendix-A-11.7.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="appendix-A-13.6">
+          <p id="appendix-A-13.6.1">Point to NIST requirements on zero trust principles (NIST-ZT).<a href="#appendix-A-13.6.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="appendix-A-11.8">
-          <p id="appendix-A-11.8.1">Editorial changes.<a href="#appendix-A-11.8.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="appendix-A-13.7">
+          <p id="appendix-A-13.7.1">Update acknowledgements.<a href="#appendix-A-13.7.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-13.8">
+          <p id="appendix-A-13.8.1">Editorial changes.<a href="#appendix-A-13.8.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 </section>
@@ -3308,6 +3401,7 @@ for their valuable comments and feedback.<a href="#appendix-B-1" class="pilcrow"
 </address>
 <address class="vcard">
         <div dir="auto" class="left"><span class="fn nameRole">Christian Amsüss</span></div>
+<div dir="auto" class="left"><span class="country-name">Austria</span></div>
 <div class="email">
 <span>Email:</span>
 <a href="mailto:christian@amsuess.com" class="email">christian@amsuess.com</a>

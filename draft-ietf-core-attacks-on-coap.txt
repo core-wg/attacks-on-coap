@@ -5,10 +5,10 @@
 CoRE Working Group                                     J. Preuß Mattsson
 Internet-Draft                                               J. Fornehed
 Intended status: Informational                               G. Selander
-Expires: 24 June 2027                                       F. Palombini
+Expires: 25 June 2027                                       F. Palombini
                                                                 Ericsson
                                                                C. Amsüss
-                                                        21 December 2026
+                                                        22 December 2026
 
 
          Attacks on the Constrained Application Protocol (CoAP)
@@ -58,7 +58,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 24 June 2027.
+   This Internet-Draft will expire on 25 June 2027.
 
 Copyright Notice
 
@@ -197,6 +197,10 @@ Table of Contents
    [I-D.irtf-t2trg-amplification-attacks] and are out of scope of this
    document, as are attacks that are specific to group communication,
    i.e., CoAP over multicast [RFC10020] and Group OSCORE [RFC10021].
+   Attacks that exploit the CoAP messaging layer and the CoAP options
+   that OSCORE does not protect, such as cancelling an observation with
+   a forged Reset message, are described in Appendix D.5 of [RFC8613]
+   and are also out of scope.
 
 2.  Attacks on CoAP
 
@@ -251,14 +255,14 @@ Table of Contents
                        Figure 2: Blocking a response
 
    The selective blocking attack is an attack on availability.  While
-   blocking requests to, or responses from, a sensor is just a denial-
-   of-service attack, blocking a request to, or a response from, an
-   actuator results in the client losing information about the server's
-   status.  If the actuator is, e.g., a lock (door, car, etc.), the
-   attack results in the client not knowing (except by using out-of-band
-   information) whether the lock is unlocked or locked, just like the
-   observer in the famous Schrödinger’s cat thought experiment.  Due to
-   the nature of the attack, the client cannot distinguish the attack
+   blocking requests to, or responses from, a sensor is in many cases
+   only a denial-of-service attack, blocking a request to, or a response
+   from, an actuator results in the client losing information about the
+   server's status.  If the actuator is, e.g., a lock (door, car, etc.),
+   the attack results in the client not knowing (except by using out-of-
+   band information) whether the lock is unlocked or locked, just like
+   the observer in the famous Schrödinger’s cat thought experiment.  Due
+   to the nature of the attack, the client cannot distinguish the attack
    from connectivity problems, offline servers, or unexpected behavior
    from middleboxes such as NATs and firewalls.
 
@@ -520,8 +524,24 @@ Table of Contents
    delivers the withheld notification while its DTLS record is still
    accepted (i.e., it is inside the replay window and belongs to the
    current epoch) makes the client replace a newer state with an older
-   one.  The attack is illustrated in Figure 6, where the client ends up
-   believing that the lock is locked while it is in fact unlocked.
+   one.
+
+   The attacker is not limited to a single notification.  As long as the
+   withheld records remain within the replay window of the current
+   epoch, the attacker can withhold several notifications and deliver
+   them one at a time, each more than 128 seconds after the previous
+   one.  Each is then accepted as the freshest, so the attacker
+   determines which of the earlier states the client believes, and in
+   which order, for as long as the withheld notifications last.  The
+   number of notifications that can be used in this way is bounded by
+   the length of the replay window, which counts records:
+   retransmissions of Confirmable notifications consume sequence numbers
+   as well.
+
+   The attack is illustrated in Figure 6, where the attacker withholds
+   the two notifications that report the lock as locked and delivers
+   them one at a time, making the client report the lock as locked while
+   it is in fact unlocked.
 
               Client    Foe    Server
                  |       |       |
@@ -545,11 +565,28 @@ Table of Contents
                  |       |       |   Observe: 45
                  |       |       |   Payload: 0 (Unlocked)
                  |       |       |
+                 |       @ <-----+      Code: 2.05 (Content)
+                 |       |  2.05 |     Token: 0x4a
+                 |       |       |   Observe: 46
+                 |       |       |   Payload: 1 (Locked)
+                 |       |       |
+                 |<--------------+      Code: 2.05 (Content)
+                 |  2.05 |       |     Token: 0x4a
+                 |       |       |   Observe: 47
+                 |       |       |   Payload: 0 (Unlocked)
+                 |       |       |
                    ..... more than 128 seconds .....
                  |       |       |
                  |<------@       |      Code: 2.05 (Content)
                  |  2.05 |       |     Token: 0x4a
                  |       |       |   Observe: 44
+                 |       |       |   Payload: 1 (Locked)
+                 |       |       |
+                   ..... more than 128 seconds .....
+                 |       |       |
+                 |<------@       |      Code: 2.05 (Content)
+                 |  2.05 |       |     Token: 0x4a
+                 |       |       |   Observe: 46
                  |       |       |   Payload: 1 (Locked)
                  |       |       |
 
@@ -968,10 +1005,12 @@ Table of Contents
    requires that the server answer the request for the next block from
    the response to A, which a server does if it keeps only the state of
    the request it processed last.  The client then assembles a response
-   body from blocks of two different responses.  Like the request
-   fragment rearrangement attack, this requires that the delayed request
-   is delivered inside the replay window and that the client continues
-   to use the security context after a request has failed.
+   body from blocks of two different responses.  Although each block is
+   authentic, the assembled body was never generated by the server and
+   was never integrity protected as a whole.  Like the request fragment
+   rearrangement attack, this requires that the delayed request is
+   delivered inside the replay window and that the client continues to
+   use the security context after a request has failed.
 
    Client    Foe    Server
       |       |       |
@@ -1054,7 +1093,7 @@ Table of Contents
       |       |          |       |
       +------>| ........ +------>|      Code: 0.02 (POST)
       | POST  |          | POST  |     Token: 0x3a
-      |       |          |       |  Uri-Path: lock
+      |       |          |       |  Uri-Path: challenge
       |       |          |       |   Payload: JwePR2iCe8b0ux (Challenge)
       |       |          |       |
       |<------+ ........ |<------+      Code: 2.04 (Changed)
@@ -1214,6 +1253,28 @@ Appendix A.  Change log
 
    This section is to be removed before publishing as an RFC.
 
+   Changes from -07 to -08:
+
+   *  Added that an attacker can withhold several notifications and
+      deliver them one at a time, each accepted as the freshest, and
+      extended the figure accordingly.
+
+   *  Noted that the body assembled in the response block mixing attack
+      was never integrity protected as a whole.
+
+   *  Stated that attacks on the CoAP messaging layer and on the CoAP
+      options that OSCORE does not protect are out of scope, with a
+      pointer to Appendix D.5 of RFC 8613.
+
+   *  Noted that blocking messages to or from a sensor is not in all
+      cases only a denial-of-service attack.
+
+   *  Renamed the resource in the relay attack figure from "lock" to
+      "challenge", as the server there is the car key and the resource
+      takes a challenge.
+
+   *  Added the country of one of the authors.
+
    Changes from -06 to -07:
 
    *  Corrected "four outcomes" to "three outcomes" in the Request-Tag
@@ -1365,4 +1426,5 @@ Authors' Addresses
 
 
    Christian Amsüss
+   Austria
    Email: christian@amsuess.com
